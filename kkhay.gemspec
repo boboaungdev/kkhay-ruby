@@ -6,10 +6,10 @@ Gem::Specification.new do |spec|
   spec.name = "kkhay"
   spec.version = Kkhay::VERSION
   spec.authors = ["K Khay"]
-  spec.email = ["dev@kkhay.com"]
+  spec.email = ["support@kkhay.com"]
 
-  spec.summary = "Official Ruby Gem for K Khay Sovereign Crypto Payment Gateway"
-  spec.description = "Accept non-custodial and custodial crypto payments (USDT, USDC, BNB, ETH on BSC, Polygon, Arbitrum, Base, Ethereum) in Ruby on Rails applications."
+  spec.summary = "Official Ruby Gem for K Khay Gateway"
+  spec.description = "Accept sovereign cryptocurrency payments (USDT, USDC, BTC, ETH, SOL, TON, BNB, TRX, DOGE, XRP, LTC across 190+ chains) in Ruby and Rails applications."
   spec.homepage = "https://kkhay.com"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.0.0"
@@ -24,4 +24,3 @@ Gem::Specification.new do |spec|
   end
   spec.require_paths = ["lib"]
 end
-

@@ -2,6 +2,7 @@
 
 require_relative "kkhay/version"
 require_relative "kkhay/errors"
+require_relative "kkhay/status"
 require_relative "kkhay/webhook"
 require_relative "kkhay/client"
 
@@ -41,4 +42,3 @@ module Kkhay
     end
   end
 end
-

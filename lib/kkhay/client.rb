@@ -8,9 +8,9 @@ module Kkhay
   class Client
     attr_reader :api_key, :base_url, :timeout
 
-    # Initializes the K Khay Client
+    # Initializes the K Khay Gateway Client
     #
-    # @param api_key [String] Your merchant API key
+    # @param api_key [String] Your gateway API key
     # @param base_url [String] Custom gateway URL (defaults to https://api.kkhay.com)
     # @param timeout [Integer] Timeout in seconds (defaults to 30)
     def initialize(api_key: nil, base_url: "https://api.kkhay.com", timeout: 30)
@@ -23,34 +23,55 @@ module Kkhay
 
     # Creates a new crypto payment invoice
     #
-    # @param params [Hash] Invoice parameters (:price_amount, :pay_network, :pay_token, etc.)
-    # @return [Hash] Parsed response containing invoice details and hosted_url
+    # @param params [Hash] Invoice parameters (:amount, :currency, :pay_network, :pay_token, etc.)
+    # @return [Hash] Parsed response containing invoice details and hostedUrl
     def create_invoice(params)
-      price = params[:price_amount] || params["priceAmount"]
-      network = params[:pay_network] || params["payNetwork"]
-      token = params[:pay_token] || params["payToken"]
+      price = params[:price_amount] || params[:amount] || params["priceAmount"] || params["amount"]
+      raise ArgumentError, "create_invoice: :amount or :price_amount must be greater than 0" if price.nil? || price.to_f <= 0
 
-      raise ArgumentError, "create_invoice: :price_amount must be greater than 0" if price.to_f <= 0
-      raise ArgumentError, "create_invoice: :pay_network is required (e.g. 'bsc', 'polygon')" if network.to_s.empty?
-      raise ArgumentError, "create_invoice: :pay_token is required (e.g. 'USDT', 'USDC')" if token.to_s.empty?
+      currency = (params[:price_currency] || params[:currency] || params["priceCurrency"] || params["currency"] || "USD").to_s.upcase
 
       payload = {
+        amount: price.to_f,
         priceAmount: price.to_f,
-        payNetwork: network.to_s,
-        payToken: token.to_s,
-        priceCurrency: (params[:price_currency] || params["priceCurrency"] || "USD").to_s,
+        currency: currency,
+        priceCurrency: currency,
       }
 
-      payload[:orderId] = (params[:order_id] || params["orderId"]).to_s if params[:order_id] || params["orderId"]
-      payload[:title] = (params[:title] || params["title"]).to_s if params[:title] || params["title"]
-      payload[:customerName] = (params[:customer_name] || params["customerName"]).to_s if params[:customer_name] || params["customerName"]
-      payload[:customerEmail] = (params[:customer_email] || params["customerEmail"]).to_s if params[:customer_email] || params["customerEmail"]
-      payload[:redirectUrl] = (params[:redirect_url] || params["redirectUrl"]).to_s if params[:redirect_url] || params["redirectUrl"]
-      payload[:cancelUrl] = (params[:cancel_url] || params["cancelUrl"]).to_s if params[:cancel_url] || params["cancelUrl"]
-      payload[:ipnCallbackUrl] = (params[:ipn_callback_url] || params["ipnCallbackUrl"]).to_s if params[:ipn_callback_url] || params["ipnCallbackUrl"]
-      payload[:metadata] = params[:metadata] if params[:metadata]
+      network = params[:pay_network] || params[:network] || params["payNetwork"] || params["network"]
+      payload[:payNetwork] = network.to_s if network && !network.to_s.strip.empty?
 
-      request("/v1/merchant/invoices", method: :post, body: payload)
+      token = params[:pay_token] || params[:token] || params["payToken"] || params["token"]
+      payload[:payToken] = token.to_s if token && !token.to_s.strip.empty?
+
+      order_id = params[:order_id] || params["orderId"]
+      payload[:orderId] = order_id.to_s if order_id
+
+      title = params[:title] || params["title"]
+      payload[:title] = title.to_s if title
+
+      description = params[:description] || params["description"]
+      payload[:description] = description.to_s if description
+
+      customer_name = params[:customer_name] || params["customerName"]
+      payload[:customerName] = customer_name.to_s if customer_name
+
+      customer_email = params[:customer_email] || params["customerEmail"]
+      payload[:customerEmail] = customer_email.to_s if customer_email
+
+      redirect_url = params[:redirect_url] || params[:return_url] || params["redirectUrl"] || params["returnUrl"]
+      payload[:redirectUrl] = redirect_url.to_s if redirect_url
+
+      cancel_url = params[:cancel_url] || params["cancelUrl"]
+      payload[:cancelUrl] = cancel_url.to_s if cancel_url
+
+      ipn_callback_url = params[:ipn_callback_url] || params[:callback_url] || params["ipnCallbackUrl"] || params["callbackUrl"]
+      payload[:ipnCallbackUrl] = ipn_callback_url.to_s if ipn_callback_url
+
+      metadata = params[:metadata]
+      payload[:metadata] = metadata if metadata
+
+      request("/v1/gateway/invoices", method: :post, body: payload)
     end
 
     # Retrieves an invoice by UUID
@@ -60,10 +81,10 @@ module Kkhay
     def get_invoice(invoice_id)
       raise ArgumentError, "get_invoice: invoice_id is required" if invoice_id.to_s.strip.empty?
 
-      request("/v1/merchant/invoices/#{URI.encode_www_form_component(invoice_id.to_s.strip)}", method: :get)
+      request("/v1/gateway/invoices/#{URI.encode_www_form_component(invoice_id.to_s.strip)}", method: :get)
     end
 
-    # Lists and paginates merchant invoices
+    # Lists and paginates gateway invoices
     #
     # @param query [Hash] Filtering and pagination options (:page, :limit, :status, :search)
     # @return [Hash] Paginated invoice records
@@ -75,7 +96,7 @@ module Kkhay
       query_params["search"] = query[:search] || query["search"] if query[:search] || query["search"]
 
       query_str = query_params.empty? ? "" : "?#{URI.encode_www_form(query_params)}"
-      request("/v1/merchant/invoices#{query_str}", method: :get)
+      request("/v1/gateway/invoices#{query_str}", method: :get)
     end
 
     # Checks the health of the gateway
@@ -134,4 +155,3 @@ module Kkhay
     end
   end
 end
-

@@ -23,4 +23,7 @@ Gem::Specification.new do |spec|
     Dir["{lib}/**/*", "README.md", "LICENSE"]
   end
   spec.require_paths = ["lib"]
+
+  spec.add_development_dependency "rake", "~> 13.0"
+  spec.add_development_dependency "minitest", "~> 5.0"
 end

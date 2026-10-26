@@ -22,9 +22,10 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby-version }}
+          bundler-cache: true
 
       - name: Build Gem
         run: gem build kkhay.gemspec
 
       - name: Run unit tests
-        run: ruby -Ilib:test test/test_kkhay.rb
+        run: bundle exec rake test

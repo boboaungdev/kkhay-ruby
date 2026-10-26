@@ -136,7 +136,7 @@ class KkhayTest < Minitest::Test
       assert_equal "inv_001", res[:invoice][:id]
       assert_equal "WAITING", res[:invoice][:status]
 
-      assert_equal "/api/v1/gateway/invoices", captured_req.path
+      assert_equal "/v1/gateway/invoices", captured_req.path
       assert_equal "test_pk_123", captured_req["x-api-key"]
       assert_equal "kkhay-ruby/#{Kkhay::VERSION}", captured_req["User-Agent"]
 
@@ -180,7 +180,7 @@ class KkhayTest < Minitest::Test
       res = client.get_invoice("inv_789")
       assert_equal true, res[:ok]
       assert_equal "PAID", res[:invoice][:status]
-      assert_equal "/api/v1/gateway/invoices/inv_789", captured_req.path
+      assert_equal "/v1/gateway/invoices/inv_789", captured_req.path
     end
   end
 
@@ -205,7 +205,7 @@ class KkhayTest < Minitest::Test
     }) do
       res = client.check_health
       assert_equal "ok", res[:status]
-      assert_equal "/api/health", captured_req.path
+      assert_equal "/health", captured_req.path
     end
   end
 end

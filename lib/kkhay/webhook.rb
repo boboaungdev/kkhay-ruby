@@ -5,6 +5,12 @@ require "json"
 
 module Kkhay
   module Webhook
+    EVENT_PAYMENT_PAID       = "payment.paid"
+    EVENT_PAYMENT_FINISHED   = "payment.finished"
+    EVENT_PAYMENT_CONFIRMING = "payment.confirming"
+    EVENT_PAYMENT_FAILED     = "payment.failed"
+    EVENT_INVOICE_CANCELED   = "invoice.canceled"
+
     class << self
       # Verifies the cryptographic HMAC-SHA256 signature sent with incoming K Khay IPN webhooks.
       #
@@ -13,12 +19,16 @@ module Kkhay
       # @param secret [String] Your gateway Webhook/IPN Secret Key
       # @return [Boolean] true if signature matches
       def verify_signature(payload, signature, secret)
-        return false if signature.nil? || signature.to_s.strip.empty? || secret.nil? || secret.to_s.strip.empty?
+        return false if signature.nil? || secret.nil?
+
+        clean_sig = signature.to_s.strip.downcase
+        clean_secret = secret.to_s.strip
+        return false if clean_sig.empty? || clean_secret.empty?
 
         raw_body = payload.is_a?(String) ? payload : JSON.generate(payload)
-        expected = OpenSSL::HMAC.hexdigest("SHA256", secret.to_s, raw_body)
+        expected = OpenSSL::HMAC.hexdigest("SHA256", clean_secret, raw_body)
 
-        secure_compare(expected, signature.to_s.strip)
+        secure_compare(expected, clean_sig)
       rescue StandardError
         false
       end

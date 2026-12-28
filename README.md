@@ -82,7 +82,7 @@ Or create an invoice locked to a specific cryptocurrency and chain:
 response = client.create_invoice(
   amount: 50.00,
   currency: "USD",
-  pay_network: "solana",
+  pay_network: "base", # EVM chains support native + tokens; non-EVM chains accept native coins only
   pay_token: "USDC",
   order_id: "ORDER-7722"
 )
@@ -125,21 +125,21 @@ class KkhayWebhooksController < ApplicationController
     event = Kkhay::Webhook.parse_event(payload, signature, secret)
 
     case event[:event]
-    when "invoice.paid"
-      order = Order.find_by(id: event.dig(:data, :orderId))
+    when Kkhay::Webhook::EVENT_PAYMENT_PAID, Kkhay::Webhook::EVENT_PAYMENT_FINISHED
+      order = Order.find_by(id: event[:order_id])
       order&.update!(
         status: "paid",
-        tx_hash: event.dig(:data, :txHash),
-        amount_paid: event.dig(:data, :amountPaid)
+        tx_hash: event[:tx_hash],
+        amount_paid: event[:pay_amount]
       )
-    when "invoice.expired"
-      order = Order.find_by(id: event.dig(:data, :orderId))
-      order&.update!(status: "expired")
+    when Kkhay::Webhook::EVENT_INVOICE_CANCELED
+      order = Order.find_by(id: event[:order_id])
+      order&.update!(status: "canceled")
     end
 
     head :ok
   rescue Kkhay::SignatureVerificationError => e
-    render json: { error: e.message }, status: :bad_request
+    render json: { error: e.message }, status: :unauthorized
   end
 end
 ```
@@ -148,22 +148,23 @@ end
 
 ## 🌐 Supported Cryptocurrencies & Networks
 
-Supports 190+ blockchain networks and 500+ cryptocurrencies:
+> **Non-EVM Native-Only Rule:** EVM chains (`185+` networks including `base`, `bsc`, `polygon`, `arbitrum`, `ethereum`, `optimism`, `avalanche`) support **both native coins and ERC-20/BEP-20 tokens** (`USDC`, `USDT`, `ETH`, `BNB`, `POL`, `DAI`). Non-EVM chains accept **native coins only**.
 
 | Ecosystem | Networks | Supported Assets |
 | :--- | :--- | :--- |
+| **Base** | Base Mainnet, Base Sepolia | USDC, USDT, ETH, and Base tokens |
 | **BNB Smart Chain** | BSC Mainnet, BSC Testnet | USDT, USDC, BNB, and BEP-20 tokens |
 | **Polygon** | Polygon PoS, Amoy Testnet | USDT, USDC, POL, and ERC-20 tokens |
 | **Arbitrum** | Arbitrum One, Nova, Sepolia | USDT, USDC, ETH, ARB |
-| **Base** | Base Mainnet, Base Sepolia | USDC, ETH, and Base tokens |
 | **Ethereum** | Ethereum Mainnet, Sepolia | USDT, USDC, ETH, and ERC-20 tokens |
-| **Solana** | Solana Mainnet, Devnet | SOL, USDT, USDC, and SPL tokens |
-| **TON** | TON Mainnet, Testnet | TON, USDT, and Jettons |
-| **Tron** | Tron Mainnet, Shasta | TRX, USDT (TRC-20), USDC |
-| **Bitcoin** | Bitcoin Mainnet, Testnet | BTC |
-| **XRPL** | XRP Ledger Mainnet, Testnet | XRP |
-| **Dogecoin** | Dogecoin Mainnet | DOGE |
-| **Litecoin** | Litecoin Mainnet | LTC |
+| **Solana** | Solana Mainnet, Devnet | SOL (native only) |
+| **TON** | TON Mainnet, Testnet | TON (native only) |
+| **Tron** | Tron Mainnet, Shasta | TRX (native only) |
+| **Bitcoin** | Bitcoin Mainnet, Testnet | BTC (native only) |
+| **XRPL** | XRP Ledger Mainnet, Testnet | XRP (native only) |
+| **Dogecoin** | Dogecoin Mainnet | DOGE (native only) |
+| **Litecoin** | Litecoin Mainnet | LTC (native only) |
+| **Bitcoin Cash** | Bitcoin Cash Mainnet | BCH (native only) |
 
 ---
 

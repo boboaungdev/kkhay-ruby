@@ -29,7 +29,7 @@ module Kkhay
       price = params[:price_amount] || params[:amount] || params["priceAmount"] || params["amount"]
       raise ArgumentError, "create_invoice: :amount or :price_amount must be greater than 0" if price.nil? || price.to_f <= 0
 
-      currency = (params[:price_currency] || params[:currency] || params["priceCurrency"] || params["currency"] || "USD").to_s.upcase
+      currency = (params[:price_currency] || params[:currency] || params["priceCurrency"] || params["currency"] || "USD").to_s.strip.upcase
 
       payload = {
         amount: price.to_f,
@@ -38,11 +38,14 @@ module Kkhay
         priceCurrency: currency,
       }
 
+      invoice_type = params[:type] || params["type"]
+      payload[:type] = invoice_type.to_s.strip.upcase if invoice_type && !invoice_type.to_s.strip.empty?
+
       network = params[:pay_network] || params[:network] || params["payNetwork"] || params["network"]
-      payload[:payNetwork] = network.to_s if network && !network.to_s.strip.empty?
+      payload[:payNetwork] = network.to_s.strip.downcase if network && !network.to_s.strip.empty?
 
       token = params[:pay_token] || params[:token] || params["payToken"] || params["token"]
-      payload[:payToken] = token.to_s if token && !token.to_s.strip.empty?
+      payload[:payToken] = token.to_s.strip.upcase if token && !token.to_s.strip.empty?
 
       order_id = params[:order_id] || params["orderId"]
       payload[:orderId] = order_id.to_s if order_id
@@ -68,7 +71,7 @@ module Kkhay
       ipn_callback_url = params[:ipn_callback_url] || params[:callback_url] || params["ipnCallbackUrl"] || params["callbackUrl"]
       payload[:ipnCallbackUrl] = ipn_callback_url.to_s if ipn_callback_url
 
-      metadata = params[:metadata]
+      metadata = params[:metadata] || params["metadata"]
       payload[:metadata] = metadata if metadata
 
       request("/v1/gateway/invoices", method: :post, body: payload)
@@ -86,13 +89,14 @@ module Kkhay
 
     # Lists and paginates gateway invoices
     #
-    # @param query [Hash] Filtering and pagination options (:page, :limit, :status, :search)
+    # @param query [Hash] Filtering and pagination options (:page, :limit, :status, :type, :search)
     # @return [Hash] Paginated invoice records
     def list_invoices(query = {})
       query_params = {}
       query_params["page"] = query[:page] || query["page"] if query[:page] || query["page"]
       query_params["limit"] = query[:limit] || query["limit"] if query[:limit] || query["limit"]
       query_params["status"] = query[:status] || query["status"] if query[:status] || query["status"]
+      query_params["type"] = query[:type] || query["type"] if query[:type] || query["type"]
       query_params["search"] = query[:search] || query["search"] if query[:search] || query["search"]
 
       query_str = query_params.empty? ? "" : "?#{URI.encode_www_form(query_params)}"
@@ -142,16 +146,32 @@ module Kkhay
       status_code = response.code.to_i
       if status_code >= 400
         msg = parsed[:message] || parsed[:error] || "HTTP #{status_code} Error"
-        raise ApiError.new(status_code, msg, parsed[:code], parsed[:details])
+        retry_after = parse_retry_after(response, parsed)
+        raise ApiError.new(status_code, msg, parsed[:code], parsed[:details], retry_after: retry_after)
       end
 
       parsed
-    rescue Net::OpenTimeout, Net::ReadTimeout => e
+    rescue Net::OpenTimeout, Net::ReadTimeout
       raise ApiError.new(408, "Request timed out after #{@timeout}s")
     rescue ApiError
       raise
     rescue StandardError => e
       raise ApiError.new(500, "Network error: #{e.message}")
+    end
+
+    def parse_retry_after(response, parsed)
+      header_val = response["Retry-After"]
+      if header_val && header_val.to_s.strip =~ /\A\d+\z/
+        num = header_val.to_s.strip.to_i
+        return num if num.positive?
+      end
+
+      body_val = parsed[:retryAfter]
+      if body_val.is_a?(Integer) && body_val.positive?
+        return body_val
+      end
+
+      nil
     end
   end
 end
